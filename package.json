@@ -1,34 +1,31 @@
 {
-  "name": "roztridovac",
+  "name": "tymovka",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "push": "bash scripts/auto-push.sh",
-    "daemon": "pm2 start ecosystem.config.js",
-    "daemon:stop": "pm2 stop rozrazovac",
-    "daemon:restart": "pm2 restart rozrazovac",
-    "daemon:logs": "pm2 logs rozrazovac",
-    "daemon:delete": "pm2 delete rozrazovac"
+    "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "canvas-confetti": "^1.9.4",
     "next": "16.1.6",
+    "qrcode.react": "^4.2.0",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
-    "husky": "^9.1.7",
-    "pm2": "^6.0.14",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

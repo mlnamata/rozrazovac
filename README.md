@@ -1,100 +1,67 @@
-# Team Sorter - Next.js 14 Application
+# Tymovka
 
-Aplikace pro dynamické rozdělování osob do týmů v reálném čase. 
+Rozřazování lidí do týmů. Hráči naskenují QR kód, dostanou symbol svého týmu
+a hledají ostatní se stejným symbolem. Organizátor řídí kolo na `/admin`.
 
-## Instalace a Spuštění
+- Next.js (App Router) + Tailwind, nasazení na Vercel
+- Supabase: databáze, realtime a úložiště pro nahrané fotky
+- Rozřazení je vyrovnané (vždy do nejmenšího týmu) a bez souběhu – 45 lidí do 5 týmů = 9/9/9/9/9
+- Hráč si svůj tým drží i po obnovení stránky (ID v `localStorage`)
+
+## Nasazení
+
+### 1. Supabase
+
+1. Založte projekt na [supabase.com](https://supabase.com) (stačí free tarif).
+2. Otevřete **SQL Editor**, vložte celý obsah souboru
+   [`supabase/migrations/20261218000000_tymovka.sql`](supabase/migrations/20261218000000_tymovka.sql)
+   a spusťte. Skript jde pustit opakovaně, nic nesmaže.
+3. V **Project Settings → API** si zkopírujte **Project URL** a **anon / publishable** klíč.
+
+Skript vytvoří tabulky, funkce, zapne realtime a založí veřejný bucket `symbols` pro fotky.
+
+### 2. Vercel
+
+1. **Add New → Project**, vyberte tento repozitář (framework se pozná sám).
+2. V **Environment Variables** nastavte:
+
+   | Název | Hodnota |
+   | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL ze Supabase |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable klíč |
+
+3. **Deploy**.
+
+Anon klíč je veřejný z principu – tabulky jsou pro něj jen ke čtení a veškeré zápisy jdou přes
+databázové funkce, které admin akce kontrolují heslem.
+
+## Ovládání
+
+- **Hráči:** `https://vase-domena.vercel.app/`
+- **Organizátor:** `https://vase-domena.vercel.app/admin`
+- **Výchozí heslo:** `jentozkousej` – po prvním přihlášení ho změňte v panelu
+  „Změnit heslo organizátora“. Heslo se ukládá jen jako hash v databázi.
+
+Průběh kola:
+
+1. **Příprava** – nastavte počet týmů. Sloty se samy naplní obrázky z knihovny; kliknutím na tým
+   ho přejmenujete nebo mu dáte vlastní fotku, odkaz nebo emoji. Hráči už se mohou připojit a
+   zadat přezdívku.
+2. **Spustit kolo** – hráčům proběhne odpočet a zobrazí se jim jejich tým.
+3. Během kola: zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče,
+   **Vyrovnat týmy** (nejdřív náhled, pak schválení) a **Zamíchat** (zamčené nechá na místě).
+4. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
+
+## Lokální vývoj
 
 ```bash
-# Instalace závislostí
+cp .env.example .env.local   # doplňte URL a klíč ze Supabase
 npm install
-
-# Spuštění development serveru
 npm run dev
-
-# Produkční build
-npm run build
-npm start
 ```
 
-Aplikace bude dostupná na `http://localhost:3000`.
+## Knihovna symbolů
 
-## Hlavní Komponenty
-
-### User View (`/`)
-- Automatické vygenerování `userId` a uložení v cookies
-- Polling každé 3 sekundy
-- Tři stavy:
-  - **SETUP** (Připravujeme hru. Čekejte...)
-  - **ACTIVE** (Zobrazení přiřazeného obrázku + symbol + live statistiky)
-  - **ENDED** (Kolo skončilo. Najděte si parťáky...)
-- Responsive design pro **NEOMEZENÝ** počet týmů (scroll pro více týmů)
-
-### Admin Panel (`/admin`)
-- Přihlášení heslem: `jentozkousej`
-- Setup: Vkládání linků na obrázky (jeden na řádek)
-- Live View: Statistiky počtu osob v každém týmu
-- Tlačítka:
-  - **Spustit kolo** - Aktivuje hru
-  - **Ukončit kolo** - Zastaví hru
-  - **Nové kolo / Reset** - Resetuje vše
-
-## API Endpoints
-
-### GET `/api/game`
-Vrátí aktuální stav hry (status, teams).
-
-### POST `/api/game`
-Akce: `setTeams`, `startRound`, `endRound`, `resetGame`
-
-### GET `/api/user/[userId]`
-Vrátí data pro uživatele (status, teamId, teamUrl, teamLabel, teamStats).
-
-### GET `/api/stats`
-Vrátí statistiky všech týmů.
-
-### GET/POST `/api/user-id`
-Správa cookie-based user ID.
-
-## Algoritmus Distribuce
-
-Systém automaticky přiděluje nové uživatele do týmu s nejmenším počtem členů (Balanced Distribution).
-
-## Technologické Stack
-
-- **Framework:** Next.js 14 (App Router)
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS
-- **State Management:** In-memory (globální proměnné)
-- **Cookies:** Next.js `cookies()` API
-- **Polling:** Client-side (3 sekundy)
-
-## Struktura Projektu
-
-```
-/app
-  /api
-    /game/route.ts              # Game state management
-    /stats/route.ts             # Team statistics
-    /user-id/route.ts           # User identification
-    /user/[userId]/route.ts     # User data
-  /admin
-    /page.tsx                   # Admin login
-    /dashboard/page.tsx         # Admin dashboard
-    /layout.tsx
-  /page.tsx                      # User view (home)
-/lib
-  /gameState.ts                 # Game state logic
-```
-
-## Funkce
-
-✅ **NEOMEZENÝ počet hráčů** - škálovatelný systém
-✅ **Dynamické týmy** - libovolný počet týmů podle obrázků
-✅ **Automatické přiřazování** - Balanced Distribution algoritmus
-✅ **Real-time synchronizace** - polling každé 3 sekundy
-✅ **Admin panel** - s ochranou heslem
-✅ **Cookie-based identifikace** - perzistence mezi sessions
-✅ **Čeština v UI** - všechny texty v češtině
-✅ **Mobile-first design** - Tailwind CSS s responsive gridem
-✅ **TypeScript type safety** - kompletní typizace
-
+Obrázky v `public/library` pocházejí z [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)
+(licence MIT, viz `public/library/LICENSE-fluentui-emoji.txt`). Seznam a české názvy týmů jsou
+v `lib/library.ts`.

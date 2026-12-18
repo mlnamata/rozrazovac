@@ -1,26 +1,100 @@
+@import "@fontsource-variable/archivo/wdth.css";
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Tymovka – vizuál „losovací lístek“.
+ * Teplý papír, inkoust, jedna signální barva. Týmy mají vlastní barvy (lib/colors.ts).
+ */
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-paper: #f2eee5;
+  --color-paper-2: #e9e3d6;
+  --color-card: #fbf9f4;
+  --color-ink: #17161a;
+  --color-ink-2: #3a3833;
+  --color-mute: #6f6a60;
+  --color-line: #d9d2c3;
+  --color-signal: #e4572e;
+  --color-ok: #2f7d4f;
+  --color-warn: #b7791f;
+  --color-bad: #b3261e;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --animate-pop: pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-rise: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-count: count 1s ease-out both;
+  --animate-shake: shake 0.5s ease-in-out both;
+
+  @keyframes pop {
+    0% { transform: scale(0.6) rotate(-4deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  @keyframes rise {
+    from { transform: translateY(12px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes count {
+    0% { transform: scale(1.8); opacity: 0; }
+    25% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0.92); opacity: 0.15; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html { background: var(--color-paper); }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+    font-variation-settings: "wdth" 100;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, textarea, select { font: inherit; }
+  ::selection { background: var(--color-ink); color: var(--color-paper); }
+}
+
+@layer components {
+  /* Úzké verzálky na nadpisy a čísla */
+  .display {
+    font-stretch: 68%;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 0.92;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase text-mute;
+    letter-spacing: 0.14em;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .panel { @apply rounded-[10px] border border-line bg-card; }
+
+  .field {
+    @apply w-full rounded-lg border border-line bg-card px-3 py-2.5 text-ink outline-none placeholder:text-mute/70;
+  }
+  .field:focus { border-color: var(--color-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ink) 12%, transparent); }
+
+  /* Lístek: výřezy po stranách a perforace */
+  .ticket {
+    position: relative;
+    background: var(--color-card);
+    border-radius: 14px;
+    -webkit-mask: radial-gradient(circle 14px at 0 var(--cut, 62%), transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 14px at 100% var(--cut, 62%), transparent 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle 14px at 0 var(--cut, 62%), transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 14px at 100% var(--cut, 62%), transparent 98%, #000) right / 51% 100% no-repeat;
+  }
+  .perforation {
+    height: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--color-ink) 22%, transparent);
+    margin-inline: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
