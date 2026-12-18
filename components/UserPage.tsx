@@ -47,10 +47,11 @@ export default function UserPage() {
 function Player({ uuid }: { uuid: string }) {
   const data = useGame()
   usePresence(uuid)
+  const joined = data.assignments.some((a) => a.user_uuid === uuid)
   return (
     <>
       <PlayerScreens uuid={uuid} {...data} />
-      {data.game && <QuestionSheet uuid={uuid} seq={data.game.question_seq ?? 0} />}
+      {data.game && joined && <QuestionSheet uuid={uuid} seq={data.game.question_seq ?? 0} />}
     </>
   )
 }
@@ -100,7 +101,7 @@ function PlayerScreens({ uuid, game, assignments, error, reload }: { uuid: strin
   if (game.status === 'SETUP') {
     return (
       <Shell>
-        <Heading eyebrow={`Kolo ${round}`} title="Připravujeme hru. Čekejte…" />
+        <Heading eyebrow="Soutěž brzy začne" title="Připravujeme hru. Čekejte…" />
         {activeChoice ? (
           <Ready choice={activeChoice} onChange={() => setChoice(null)} />
         ) : (
@@ -127,7 +128,7 @@ function PlayerScreens({ uuid, game, assignments, error, reload }: { uuid: strin
             Organizátor tě odebral z týmu. Můžeš se připojit znovu.
           </p>
         )}
-        <Heading eyebrow={`Kolo ${round} běží`} title="Kdo jsi?" />
+        <Heading eyebrow={`Soutěž běží · kolo ${round}`} title="Kdo jsi?" />
         <NicknameStage uuid={uuid} taken={taken} onChosen={choose} hint="Zadej přezdívku a zjisti, do jakého týmu patříš." />
       </Shell>
     )
@@ -572,7 +573,7 @@ function Ticket({ game, mine }: { game: GameState; mine: Assignment }) {
 function Ended({ game, mine }: { game: GameState; mine: Assignment | undefined }) {
   return (
     <Shell>
-      <Heading eyebrow={`Konec kola ${game.round}`} title="Kolo skončilo. Najděte si parťáky." />
+      <Heading eyebrow="Konec soutěže" title="Soutěž skončila. Díky za hru!" />
       {mine && (
         <div className="panel flex w-full items-center gap-4 p-4" style={{ borderLeft: `6px solid ${teamColor(mine.image_index).base}` }}>
           <SymbolView symbol={game.images[mine.image_index]} size="md" />

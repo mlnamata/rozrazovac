@@ -47,24 +47,28 @@ databázové funkce, které admin akce kontrolují heslem.
 - **Výchozí heslo:** `jentozkousej` – po prvním přihlášení ho změňte v panelu
   „Změnit heslo organizátora“. Heslo se ukládá jen jako hash v databázi.
 
-Průběh kola:
+Průběh soutěže:
 
 1. **Příprava** – nastavte počet týmů. Sloty se samy naplní obrázky z knihovny; kliknutím na tým
    ho přejmenujete nebo mu dáte vlastní fotku, odkaz nebo emoji. Hráči už se mohou připojit a
    zadat přezdívku.
-2. **Spustit kolo** – hráčům proběhne odpočet a zobrazí se jim jejich tým.
-3. U hráče s trestným jménem je vidět proč – co původně napsal, nebo že přezdívku přeskočil.
-   Všechny pokusy o sprostou přezdívku jsou v kartě **Nevhodné přezdívky**.
-4. Během kola: zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče,
-   **Vyrovnat týmy** (nejdřív náhled, pak schválení) a **Zamíchat** (zamčené nechá na místě).
-5. **Přelosovat týmy** – stejní lidé (můžete odebrat ty, kdo odešli) dostanou nové týmy a začne
-   další kolo; telefonům se znovu spustí odpočet.
-6. **Otázky** – v panelu „Otázka pro všechny“ položíte otázku všem; jde i promítnout s QR kódem,
-   lidi naskenují a odpoví z telefonu. Ikonou bubliny u hráče položíte otázku jen jemu (u nevhodné
-   přezdívky se rovnou nabídne „Proč sis chtěl dát přezdívku…?“). Odpovědi vidíte v adminu.
-7. **Prezentace** – režim na plátno, který losuje, jaký tým řekne svůj názor. Každý tým přijde na
-   řadu jednou, telefony vylosovaného týmu se rozsvítí „Jste na řadě!“. Losuje se mezerníkem.
-8. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
+2. **Začít soutěž** – hráčům proběhne odpočet a zobrazí se jim jejich tým (kolo 1).
+3. **Nové kolo** – týmy se rozhodí znovu: stejní lidé (můžete odebrat ty, kdo odešli) dostanou
+   nový tým, telefonům se znovu spustí odpočet. Zamčení hráči zůstanou na místě.
+4. **Ukončit soutěž** – hráčům se ukáže konec. Pak buď **Pokračovat**, nebo **Začít novou soutěž**
+   (smaže hráče a vrátí se do přípravy).
+
+Během soutěže:
+
+- **Prezentace** – režim na plátno, který losuje, jaký tým řekne svůj názor. Každý tým přijde na
+  řadu jednou, telefony vylosovaného týmu se rozsvítí „Jste na řadě!“. Losuje se mezerníkem.
+- **Otázky** – v panelu „Otázka pro všechny“ položíte otázku všem; jde i promítnout s QR kódem,
+  lidi naskenují a odpoví z telefonu. Ikonou bubliny u hráče položíte otázku jen jemu (u nevhodné
+  přezdívky se rovnou nabídne „Proč sis chtěl dát přezdívku…?“). Odpovědi vidíte v adminu.
+- U hráče s trestným jménem je vidět proč – co původně napsal, nebo že přezdívku přeskočil.
+  Všechny pokusy o sprostou přezdívku jsou v kartě **Nevhodné přezdívky**.
+- Zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče a **Vyrovnat týmy**
+  (nejdřív náhled, pak schválení).
 
 ## Lokální vývoj
 

@@ -118,7 +118,7 @@ function Login({ onOk }: { onOk: (pw: string) => void }) {
   )
 }
 
-const STATUS_LABEL: Record<GameStatus, string> = { SETUP: 'Příprava', ACTIVE: 'Kolo běží', ENDED: 'Kolo skončilo' }
+const STATUS_LABEL: Record<GameStatus, string> = { SETUP: 'Příprava', ACTIVE: 'Soutěž běží', ENDED: 'Soutěž ukončena' }
 const STATUS_DOT: Record<GameStatus, string> = { SETUP: 'bg-warn', ACTIVE: 'bg-ok animate-pulse', ENDED: 'bg-mute' }
 
 type Confirm = { title: string; body: React.ReactNode; action: string; danger?: boolean; run: () => Promise<unknown> }
@@ -249,7 +249,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   const runRedraw = async () => {
     const keep = presenceKnown && dropOffline ? presentIds : null
     const res = await act<{ players: number; removed: number; moved: number }>('admin_reshuffle_round', { p_keep: keep })
-    if (res) setToast({ text: `Přelosováno – nový tým: ${res.players} ${czPlayers(res.players)}${res.removed ? `, odebráno ${res.removed}` : ''}` })
+    if (res) setToast({ text: `Kolo ${game ? game.round + 1 : ''} – nový tým: ${res.players} ${czPlayers(res.players)}${res.removed ? `, odebráno ${res.removed}` : ''}` })
     setRedraw(false)
   }
 
@@ -295,57 +295,78 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
           <Brand />
           <span className="ml-1 inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-sm font-semibold">
             <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
-            {STATUS_LABEL[status]} · kolo {game.round}
+            {STATUS_LABEL[status]}
+            {status === 'ACTIVE' && ` · kolo ${game.round}`}
           </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {status === 'SETUP' && (
-              <Button variant="signal" busy={busy} disabled={game.images.length < 2} onClick={() => void act('admin_set_status', { p_status: 'ACTIVE' }, 'Kolo spuštěno')}>
-                Spustit kolo
+              <Button variant="signal" busy={busy} disabled={game.images.length < 2} onClick={() => void act('admin_set_status', { p_status: 'ACTIVE' }, 'Soutěž začala')}>
+                Začít soutěž
               </Button>
             )}
-            {status === 'ACTIVE' && (
-              <Button variant="ink" busy={busy} onClick={() => void act('admin_set_status', { p_status: 'ENDED' }, 'Kolo ukončeno')}>
-                Ukončit kolo
-              </Button>
-            )}
-            {status === 'ENDED' && (
-              <Button busy={busy} onClick={() => void act('admin_set_status', { p_status: 'ACTIVE' }, 'Kolo znovu běží')}>
-                Pokračovat v kole
-              </Button>
-            )}
-            {dbReady && status !== 'SETUP' && assignments.length > 0 && (
+            {status === 'ACTIVE' && dbReady && assignments.length > 0 && (
               <Button variant="outline" onClick={() => setPresenting(true)} title="Losování, který tým řekne svůj názor">
                 Prezentace
               </Button>
             )}
-            {dbReady && status !== 'SETUP' && assignments.length > 0 && (
+            {status === 'ACTIVE' && dbReady && (
               <Button
-                variant={status === 'ENDED' ? 'signal' : 'outline'}
-                disabled={busy}
-                title="Stejní lidé, nové týmy, další kolo"
+                variant="signal"
+                disabled={busy || assignments.length === 0}
+                title="Stejní lidé, nové týmy"
                 onClick={() => {
                   setDropOffline(true)
                   setRedraw(true)
                 }}
               >
-                <IconShuffle /> Přelosovat týmy
+                <IconShuffle /> Nové kolo
               </Button>
             )}
-            {status !== 'SETUP' && (
+            {status === 'ACTIVE' && (
               <Button
-                variant="outline"
+                variant="ink"
                 disabled={busy}
                 onClick={() =>
                   setConfirm({
-                    title: 'Začít nové kolo?',
-                    body: <p>Smažou se všechna přiřazení ({assignments.length} hráčů) a hra se vrátí do přípravy. Týmy a instrukce zůstanou.</p>,
-                    action: 'Nové kolo',
-                    danger: true,
-                    run: () => act('admin_new_round', {}, 'Nové kolo připraveno'),
+                    title: 'Ukončit soutěž?',
+                    body: <p>Hráčům se ukáže konec soutěže. Týmy i hráči zůstanou uložení, takže můžete případně pokračovat.</p>,
+                    action: 'Ukončit soutěž',
+                    run: () => act('admin_set_status', { p_status: 'ENDED' }, 'Soutěž ukončena'),
                   })
                 }
               >
-                Nové kolo
+                Ukončit soutěž
+              </Button>
+            )}
+            {status === 'ENDED' && (
+              <Button variant="ghost" busy={busy} onClick={() => void act('admin_set_status', { p_status: 'ACTIVE' }, 'Soutěž znovu běží')}>
+                Pokračovat
+              </Button>
+            )}
+            {status === 'ENDED' && (
+              <Button
+                variant="signal"
+                disabled={busy}
+                onClick={() =>
+                  setConfirm({
+                    title: 'Začít novou soutěž?',
+                    body: (
+                      <p>
+                        Smažou se všichni hráči ({assignments.length}) a hra se vrátí do přípravy – lidé se znovu připojí přes QR kód. Symboly týmů a instrukce
+                        zůstanou.
+                      </p>
+                    ),
+                    action: 'Začít novou soutěž',
+                    danger: true,
+                    run: async () => {
+                      await act('admin_new_round', {}, 'Nová soutěž připravena')
+                      // otevřené otázky z minulé soutěže zavřít
+                      for (const q of questions.filter((x) => x.active)) await rpc('admin_close_question', { p_password: password, p_id: q.id }).catch(() => {})
+                    },
+                  })
+                }
+              >
+                Začít novou soutěž
               </Button>
             )}
             <Button variant="ghost" size="sm" onClick={onLogout}>
@@ -358,7 +379,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
       <main className="mx-auto grid max-w-6xl gap-5 px-4 py-5">
         {!dbReady && (
           <section className="rounded-[10px] border-2 border-warn bg-warn/10 p-4 text-sm" role="alert">
-            <p className="font-semibold">Databáze nemá poslední aktualizaci – Prezentace, Přelosování a Otázky jsou zatím skryté.</p>
+            <p className="font-semibold">Databáze nemá poslední aktualizaci – Nové kolo, Prezentace a Otázky jsou zatím skryté.</p>
             <p className="mt-1">
               V Supabase otevřete projekt <strong className="num">{projectRef || '?'}</strong> (adresa v prohlížeči musí obsahovat{' '}
               <code>/project/{projectRef}</code>), v něm SQL Editor → New query, vložte celý soubor <code>supabase/AKTUALIZACE.sql</code> z repozitáře a
@@ -400,22 +421,6 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
             </Button>
             <Button disabled={busy || assignments.length === 0} onClick={() => void startRebalance()} title="Navrhne přesuny, vy je schválíte">
               <IconScale /> Vyrovnat týmy
-            </Button>
-            <Button
-              disabled={busy || assignments.length === 0}
-              onClick={() =>
-                setConfirm({
-                  title: 'Zamíchat týmy?',
-                  body: <p>Všichni odemčení hráči dostanou nový náhodný tým. Zamčení hráči zůstanou, kde jsou. Týmy budou vyrovnané.</p>,
-                  action: 'Zamíchat',
-                  run: async () => {
-                    const n = await act<number>('admin_shuffle')
-                    if (n !== undefined) setToast({ text: `Zamícháno, přesunuto ${n} hráčů` })
-                  },
-                })
-              }
-            >
-              <IconShuffle /> Zamíchat
             </Button>
             {game.assignment_locked && <span className="text-sm text-mute">Noví hráči teď čekají na odemčení.</span>}
           </section>
@@ -510,7 +515,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
       {/* přelosování: stejní lidé, nové týmy */}
       <Modal
         open={redraw}
-        title="Přelosovat týmy?"
+        title="Nové kolo?"
         onClose={() => setRedraw(false)}
         actions={
           <>
@@ -518,14 +523,14 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
               Zrušit
             </Button>
             <Button variant="signal" busy={busy} onClick={() => void runRedraw()}>
-              Přelosovat
+              Rozhodit týmy
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            Hráči si nechají přezdívky, dostanou nové týmy a začne kolo <span className="num">{game.round + 1}</span>. Na telefonu se jim znovu spustí
+            Týmy se rozhodí znovu: hráči si nechají přezdívky, dostanou nový tým a začne kolo <span className="num">{game.round + 1}</span>. Na telefonu se jim znovu spustí
             odpočet a ukáže nový symbol.
           </p>
           {presenceKnown ? (
