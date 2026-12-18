@@ -106,9 +106,9 @@ function Player({ uuid }: { uuid: string }) {
     )
   }
 
-  if (game.status === 'ENDED') return <Ended game={game} mine={mine} assignments={assignments} />
+  if (game.status === 'ENDED') return <Ended game={game} mine={mine} />
 
-  if (mine) return <Reveal key={round} game={game} mine={mine} assignments={assignments} />
+  if (mine) return <Reveal key={round} game={game} mine={mine} />
 
   if (!activeChoice) {
     return (
@@ -226,7 +226,7 @@ function NicknameStage({
         placeholder="Kapitán Kotlík"
         className="field h-14 text-lg"
       />
-      <p className="text-xs text-mute">Přezdívku uvidí tvoji spoluhráči a organizátor.</p>
+      <p className="text-xs text-mute">Přezdívku uvidí jen organizátor. Spoluhráče musíš najít podle obrázku.</p>
       <Button type="submit" variant="ink" size="lg" className="mt-2">
         Pokračovat
       </Button>
@@ -379,7 +379,7 @@ function Joining({ uuid, game, choice, onSettled }: { uuid: string; game: GameSt
 
 /* ───────────── odpočet a lístek ───────────── */
 
-function Reveal({ game, mine, assignments }: { game: GameState; mine: Assignment; assignments: Assignment[] }) {
+function Reveal({ game, mine }: { game: GameState; mine: Assignment }) {
   const [revealed, setRevealed] = useState(() => wasRevealed(game.round))
   if (!revealed) {
     return (
@@ -392,7 +392,7 @@ function Reveal({ game, mine, assignments }: { game: GameState; mine: Assignment
       />
     )
   }
-  return <Ticket game={game} mine={mine} assignments={assignments} />
+  return <Ticket game={game} mine={mine} />
 }
 
 function celebrate(index: number) {
@@ -453,13 +453,12 @@ function useWakeLock() {
   }, [])
 }
 
-function Ticket({ game, mine, assignments }: { game: GameState; mine: Assignment; assignments: Assignment[] }) {
+function Ticket({ game, mine }: { game: GameState; mine: Assignment }) {
   useWakeLock()
   const idx = mine.image_index
   const color = teamColor(idx)
   const symbol = game.images[idx]
   const name = teamName(symbol, idx)
-  const mates = assignments.filter((a) => a.image_index === idx && a.user_uuid !== mine.user_uuid)
 
   // Admin hráče přeřadil → upozornit.
   const [shownIdx, setShownIdx] = useState(idx)
@@ -526,29 +525,12 @@ function Ticket({ game, mine, assignments }: { game: GameState; mine: Assignment
           </section>
         )}
 
-        <section className="panel p-4">
-          <p className="eyebrow mb-2">
-            Spoluhráči <span className="num">({mates.length})</span>
-          </p>
-          {mates.length === 0 ? (
-            <p className="text-mute">Zatím nikdo další. Brzy se přidají.</p>
-          ) : (
-            <ul className="flex flex-wrap gap-1.5">
-              {mates.map((t) => (
-                <li key={t.user_uuid} className="animate-rise rounded-md px-2.5 py-1 text-sm font-semibold" style={{ background: color.tint }}>
-                  {t.nickname || 'bez jména'}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
     </main>
   )
 }
 
-function Ended({ game, mine, assignments }: { game: GameState; mine: Assignment | undefined; assignments: Assignment[] }) {
-  const mates = mine ? assignments.filter((a) => a.image_index === mine.image_index && a.user_uuid !== mine.user_uuid) : []
+function Ended({ game, mine }: { game: GameState; mine: Assignment | undefined }) {
   return (
     <Shell>
       <Heading eyebrow={`Konec kola ${game.round}`} title="Kolo skončilo. Najděte si parťáky." />
@@ -557,7 +539,6 @@ function Ended({ game, mine, assignments }: { game: GameState; mine: Assignment 
           <SymbolView symbol={game.images[mine.image_index]} size="md" />
           <div className="min-w-0">
             <p className="display text-2xl">{teamName(game.images[mine.image_index], mine.image_index)}</p>
-            {mates.length > 0 && <p className="truncate text-sm text-mute">{mates.map((t) => t.nickname || 'bez jména').join(', ')}</p>}
           </div>
         </div>
       )}
