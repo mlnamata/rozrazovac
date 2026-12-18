@@ -1,6 +1,6 @@
 'use client'
 
-import { IconLock, IconTrash, IconUnlock } from '@/components/icons'
+import { IconAsk, IconLock, IconTrash, IconUnlock } from '@/components/icons'
 import { SymbolView } from '@/components/SymbolView'
 import { teamColor } from '@/lib/colors'
 import { teamName } from '@/lib/library'
@@ -12,6 +12,7 @@ type Handlers = {
   onLockPlayer: (uid: string, locked: boolean) => void
   onLockTeam: (index: number, locked: boolean) => void
   onRename: (a: Assignment) => void
+  onAsk: (a: Assignment) => void
 }
 
 type Props = Handlers & {
@@ -20,10 +21,12 @@ type Props = Handlers & {
   online: Set<string>
   /** Proč má hráč trestné jméno (uuid → text). */
   reasons: Map<string, string>
+  /** Osobní otázka/odpověď (uuid → text). */
+  questionInfo: Map<string, string>
   busy: boolean
 }
 
-export function TeamsBoard({ symbols, assignments, online, reasons, busy, ...h }: Props) {
+export function TeamsBoard({ symbols, assignments, online, reasons, questionInfo, busy, ...h }: Props) {
   const teams = symbols.map((_, i) => assignments.filter((a) => a.image_index === i))
   const orphans = assignments.filter((a) => a.image_index >= symbols.length)
   const max = Math.max(1, ...teams.map((t) => t.length))
@@ -69,7 +72,7 @@ export function TeamsBoard({ symbols, assignments, online, reasons, busy, ...h }
             ) : (
               <ul className="divide-y divide-line border-t border-line">
                 {players.map((p) => (
-                  <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
+                  <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} question={questionInfo.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
                 ))}
               </ul>
             )}
@@ -81,7 +84,7 @@ export function TeamsBoard({ symbols, assignments, online, reasons, busy, ...h }
           <h3 className="display mb-2 text-xl text-bad">Bez platného týmu ({orphans.length})</h3>
           <ul className="divide-y divide-line">
             {orphans.map((p) => (
-              <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
+              <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} question={questionInfo.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
             ))}
           </ul>
         </section>
@@ -90,7 +93,15 @@ export function TeamsBoard({ symbols, assignments, online, reasons, busy, ...h }
   )
 }
 
-function PlayerRow({ p, online, reason, symbols, busy, ...h }: Handlers & { p: Assignment; online: boolean; reason?: string; symbols: SymbolItem[]; busy: boolean }) {
+function PlayerRow({
+  p,
+  online,
+  reason,
+  question,
+  symbols,
+  busy,
+  ...h
+}: Handlers & { p: Assignment; online: boolean; reason?: string; question?: string; symbols: SymbolItem[]; busy: boolean }) {
   return (
     <li className="flex items-center gap-2 px-3 py-1.5">
       <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-ok' : 'bg-line'}`} title={online ? 'Online' : 'Offline'} />
@@ -104,6 +115,19 @@ function PlayerRow({ p, online, reason, symbols, busy, ...h }: Handlers & { p: A
             {reason}
           </span>
         )}
+        {question && (
+          <span className="block truncate text-xs text-ink-2" title={question}>
+            {question}
+          </span>
+        )}
+      </button>
+      <button
+        onClick={() => h.onAsk(p)}
+        aria-label={`Položit otázku ${p.nickname}`}
+        title="Položit otázku jen tomuto hráči"
+        className="rounded-md p-1.5 text-mute hover:bg-paper-2 hover:text-ink"
+      >
+        <IconAsk />
       </button>
       <button
         disabled={busy}

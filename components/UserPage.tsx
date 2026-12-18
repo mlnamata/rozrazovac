@@ -11,7 +11,7 @@ import { teamName } from '@/lib/library'
 import { checkNickname, pickJokeName } from '@/lib/nicknames'
 import { playBoop, playBuzzer, playFanfare, playTick, unlockAudio, vibrate } from '@/lib/sound'
 import { isConfigured, rpc } from '@/lib/supabase'
-import type { Assignment, GameState, JoinResult } from '@/lib/types'
+import type { Assignment, GameState, JoinResult, PlayerQuestion } from '@/lib/types'
 import { useClientValue } from '@/lib/client'
 import { getSavedNickname, getUserUuid, markRevealed, saveNickname, wasRevealed } from '@/lib/user'
 
@@ -45,8 +45,17 @@ export default function UserPage() {
 }
 
 function Player({ uuid }: { uuid: string }) {
-  const { game, assignments, error, reload } = useGame()
+  const data = useGame()
   usePresence(uuid)
+  return (
+    <>
+      <PlayerScreens uuid={uuid} {...data} />
+      {data.game && <QuestionSheet uuid={uuid} seq={data.game.question_seq ?? 0} />}
+    </>
+  )
+}
+
+function PlayerScreens({ uuid, game, assignments, error, reload }: { uuid: string } & ReturnType<typeof useGame>) {
 
   const [choice, setChoice] = useState<Choice | null>(null)
   const [kicked, setKicked] = useState(false)
@@ -473,6 +482,15 @@ function Ticket({ game, mine }: { game: GameState; mine: Assignment }) {
     setShownIdx(idx)
     setMoved(true)
   }
+  // Prezentace: náš tým je na řadě → zavibrovat.
+  const speaking = game.presenting_team ?? null
+  const ourTurn = speaking === idx
+  useEffect(() => {
+    if (!ourTurn) return
+    vibrate([300, 120, 300])
+    playFanfare()
+  }, [ourTurn])
+
   useEffect(() => {
     if (!moved) return
     celebrate(idx)
@@ -494,10 +512,25 @@ function Ticket({ game, mine }: { game: GameState; mine: Assignment }) {
           </div>
         )}
 
+        {ourTurn ? (
+          <div className="animate-pop rounded-xl bg-ink px-4 py-4 text-center text-paper" role="status">
+            <p className="eyebrow !text-paper/60">Prezentace</p>
+            <p className="display mt-1 text-4xl">Jste na řadě!</p>
+            <p className="mt-1 text-paper/80">Řekněte ostatním svůj názor.</p>
+          </div>
+        ) : (
+          speaking !== null &&
+          speaking < game.images.length && (
+            <p className="rounded-lg bg-black/15 px-3 py-2 text-center text-sm font-semibold" style={{ color: color.on }} role="status">
+              Teď mluví: {teamName(game.images[speaking], speaking)}
+            </p>
+          )
+        )}
+
         <article key={idx} className="ticket animate-pop shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45)]" style={{ ['--cut' as string]: '70%' }}>
           <div className="flex flex-col items-center px-6 pb-6 pt-7">
             <p className="eyebrow">Tvůj tým</p>
-            <h1 className="display mt-1 text-center text-[clamp(44px,14vw,72px)]" style={{ color: color.base }}>
+            <h1 className="display mt-1 text-center text-[clamp(34px,11.5vw,72px)] [overflow-wrap:anywhere]" style={{ color: color.base }}>
               {name}
             </h1>
             <div className="mt-4 grid w-full place-items-center rounded-xl py-5" style={{ background: color.tint }}>
@@ -549,5 +582,103 @@ function Ended({ game, mine }: { game: GameState; mine: Assignment | undefined }
         </div>
       )}
     </Shell>
+  )
+}
+
+/* ───────────── otázky od organizátora ───────────── */
+
+function QuestionSheet({ uuid, seq }: { uuid: string; seq: number }) {
+  const [list, setList] = useState<PlayerQuestion[]>([])
+  const [open, setOpen] = useState(true)
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  // Znovu načíst při každé změně otázek (seq chodí realtime se stavem hry).
+  useEffect(() => {
+    let alive = true
+    rpc<PlayerQuestion[]>('player_questions', { p_user_uuid: uuid })
+      .then((r) => {
+        if (alive) setList(r ?? [])
+      })
+      .catch(() => {}) // databáze bez otázek → nic neukazovat
+    return () => {
+      alive = false
+    }
+  }, [uuid, seq])
+
+  const q = list[0]
+  // Přišla jiná otázka → otevřít a vyčistit pole.
+  const [shownId, setShownId] = useState<number | null>(null)
+  if ((q?.id ?? null) !== shownId) {
+    setShownId(q?.id ?? null)
+    setOpen(true)
+    setText('')
+    setFailed(false)
+  }
+  useEffect(() => {
+    if (shownId !== null) vibrate(80)
+  }, [shownId])
+
+  if (!q) return null
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed bottom-4 right-4 z-30 animate-pop rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-paper shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)]"
+      >
+        Otázka{list.length > 1 ? ` (${list.length})` : ''}
+      </button>
+    )
+  }
+
+  const send = async () => {
+    if (!text.trim()) return
+    setSending(true)
+    setFailed(false)
+    try {
+      const ok = await rpc<boolean>('answer_question', { p_user_uuid: uuid, p_question_id: q.id, p_answer: text.trim() })
+      if (ok) {
+        playBoop()
+        setList((l) => l.filter((x) => x.id !== q.id))
+      } else setFailed(true)
+    } catch {
+      setFailed(true)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 p-3">
+      <form
+        className="panel mx-auto max-w-md animate-rise p-4 shadow-[0_-10px_40px_-12px_rgba(0,0,0,0.45)]"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
+      >
+        <p className="eyebrow">{q.personal ? 'Otázka jen pro tebe' : 'Otázka pro všechny'}</p>
+        <p className="mt-1 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{q.body}</p>
+        <textarea
+          className="field mt-3 min-h-20 resize-none"
+          value={text}
+          maxLength={500}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Tvoje odpověď"
+          aria-label="Tvoje odpověď"
+        />
+        {failed && <p className="mt-2 text-sm text-bad">Odpověď se nepodařilo odeslat. Zkus to znovu.</p>}
+        <div className="mt-3 flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            Později
+          </Button>
+          <Button type="submit" variant="ink" busy={sending} disabled={!text.trim()}>
+            Odeslat
+          </Button>
+        </div>
+      </form>
+    </div>
   )
 }

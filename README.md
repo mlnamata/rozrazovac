@@ -13,10 +13,11 @@ a hledají ostatní se stejným symbolem. Organizátor řídí kolo na `/admin`.
 ### 1. Supabase
 
 1. Založte projekt na [supabase.com](https://supabase.com) (stačí free tarif).
-2. Otevřete **SQL Editor** a postupně spusťte oba soubory ze složky `supabase/migrations`
+2. Otevřete **SQL Editor** a postupně spusťte všechny soubory ze složky `supabase/migrations`
    (každý vložit celý a dát **Run**):
    1. [`20261218000000_tymovka.sql`](supabase/migrations/20261218000000_tymovka.sql)
    2. [`20261218120000_duvod_trestu.sql`](supabase/migrations/20261218120000_duvod_trestu.sql)
+   3. [`20261218130000_prelosovani_otazky.sql`](supabase/migrations/20261218130000_prelosovani_otazky.sql)
 
    Skripty jdou pustit opakovaně, nic nesmažou. S Supabase CLI stačí `supabase link` a `supabase db push`.
 3. V **Project Settings → API** si zkopírujte **Project URL** a **anon / publishable** klíč.
@@ -55,7 +56,14 @@ Průběh kola:
    Všechny pokusy o sprostou přezdívku jsou v kartě **Nevhodné přezdívky**.
 4. Během kola: zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče,
    **Vyrovnat týmy** (nejdřív náhled, pak schválení) a **Zamíchat** (zamčené nechá na místě).
-5. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
+5. **Přelosovat týmy** – stejní lidé (můžete odebrat ty, kdo odešli) dostanou nové týmy a začne
+   další kolo; telefonům se znovu spustí odpočet.
+6. **Otázky** – v panelu „Otázka pro všechny“ položíte otázku všem; jde i promítnout s QR kódem,
+   lidi naskenují a odpoví z telefonu. Ikonou bubliny u hráče položíte otázku jen jemu (u nevhodné
+   přezdívky se rovnou nabídne „Proč sis chtěl dát přezdívku…?“). Odpovědi vidíte v adminu.
+7. **Prezentace** – režim na plátno, který losuje, jaký tým řekne svůj názor. Každý tým přijde na
+   řadu jednou, telefony vylosovaného týmu se rozsvítí „Jste na řadě!“. Losuje se mezerníkem.
+8. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
 
 ## Lokální vývoj
 

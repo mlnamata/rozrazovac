@@ -11,6 +11,11 @@ export type GameState = {
   assignment_locked: boolean
   round: number
   bad_nickname_count: number
+  /** Zvýší se při každé nové otázce/odpovědi (chybí, dokud neproběhne migrace otázek). */
+  question_seq?: number
+  /** Prezentace: tým, který je na řadě (null = nikdo), a kdo už mluvil. */
+  presenting_team?: number | null
+  presented?: number[]
   updated_at: string
 }
 
@@ -45,4 +50,19 @@ export function normalizeSymbols(raw: unknown): SymbolItem[] {
       return null
     })
     .filter((x): x is SymbolItem => x !== null)
+}
+
+/** Otázka, jak ji vidí hráč (jen nezodpovězené). */
+export type PlayerQuestion = { id: number; body: string; personal: boolean }
+
+export type QuestionAnswer = { user_uuid: string; nickname: string; body: string; created_at: string }
+
+/** Otázka, jak ji vidí organizátor. target_uuid = null → pro všechny. */
+export type AdminQuestion = {
+  id: number
+  body: string
+  target_uuid: string | null
+  active: boolean
+  created_at: string
+  answers: QuestionAnswer[]
 }

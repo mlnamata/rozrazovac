@@ -9,7 +9,9 @@ import { usePresence } from '@/hooks/usePresence'
 import { teamName } from '@/lib/library'
 import { useClientValue } from '@/lib/client'
 import { isConfigured, rpc } from '@/lib/supabase'
-import type { Assignment, BadAttempt, GameState, GameStatus, RebalanceMove, SymbolItem } from '@/lib/types'
+import type { AdminQuestion, Assignment, BadAttempt, GameState, GameStatus, RebalanceMove, SymbolItem } from '@/lib/types'
+import { Presentation } from './Presentation'
+import { AnswersDialog, AskPlayerDialog, QuestionFullscreen, QuestionsPanel } from './Questions'
 import { TeamSetup } from './TeamSetup'
 import { TeamsBoard } from './TeamsBoard'
 
@@ -130,6 +132,13 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   const [preview, setPreview] = useState<RebalanceMove[] | null>(null)
   const [bad, setBad] = useState<BadAttempt[]>([])
   const [badOpen, setBadOpen] = useState(false)
+  const [redraw, setRedraw] = useState(false)
+  const [questions, setQuestions] = useState<AdminQuestion[]>([])
+  const [askTarget, setAskTarget] = useState<Assignment | null>(null)
+  const [answersId, setAnswersId] = useState<number | null>(null)
+  const [projectId, setProjectId] = useState<number | null>(null)
+  const [presenting, setPresenting] = useState(false)
+  const [dropOffline, setDropOffline] = useState(true)
   const [qrBig, setQrBig] = useState(false)
 
   useEffect(() => {
@@ -173,6 +182,31 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
     }
   }, [password, badCount, round])
 
+  // Otázky a odpovědi – znovu při každé změně (question_seq chodí realtime).
+  const questionSeq = game?.question_seq ?? 0
+  useEffect(() => {
+    let alive = true
+    rpc<AdminQuestion[]>('admin_questions', { p_password: password })
+      .then((list) => {
+        if (alive) setQuestions(list ?? [])
+      })
+      .catch(() => {}) // databáze bez otázek
+    return () => {
+      alive = false
+    }
+  }, [password, questionSeq])
+
+  /** Poslední osobní otázka u hráče → krátký řádek v seznamu týmů. */
+  const questionInfo = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const q of questions) {
+      if (!q.target_uuid || m.has(q.target_uuid)) continue // seznam je od nejnovější
+      const a = q.answers[0]
+      m.set(q.target_uuid, a ? `odpověď: „${a.body}“` : q.active ? 'otázka čeká na odpověď' : '')
+    }
+    return m
+  }, [questions])
+
   /** Proč má hráč trestné jméno. Bez nové migrace (chybí user_uuid) to nejde poznat → nic. */
   const reasons = useMemo(() => {
     const m = new Map<string, string>()
@@ -204,6 +238,18 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   const spread = counts.length ? Math.max(...counts) - Math.min(...counts) : 0
   const onlineCount = online.size
   const waiting = [...online].filter((id) => !assignments.some((a) => a.user_uuid === id)).length
+  // Přelosování: kdo z přiřazených má stránku otevřenou. Když nikdo, presence asi nejede → nechat všechny.
+  const presentIds = assignments.filter((a) => online.has(a.user_uuid)).map((a) => a.user_uuid)
+  const presenceKnown = presentIds.length > 0
+  const offlineCount = assignments.length - presentIds.length
+  const lockedCount = assignments.filter((a) => a.locked).length
+
+  const runRedraw = async () => {
+    const keep = presenceKnown && dropOffline ? presentIds : null
+    const res = await act<{ players: number; removed: number; moved: number }>('admin_reshuffle_round', { p_keep: keep })
+    if (res) setToast({ text: `Přelosováno – nový tým: ${res.players} ${czPlayers(res.players)}${res.removed ? `, odebráno ${res.removed}` : ''}` })
+    setRedraw(false)
+  }
 
   const saveSymbols = async (next: SymbolItem[]) => {
     // chybu (např. „nelze odebrat tým s hráči“) ukáže přímo editor týmů
@@ -265,9 +311,27 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                 Pokračovat v kole
               </Button>
             )}
-            {status !== 'SETUP' && (
+            {status !== 'SETUP' && assignments.length > 0 && (
+              <Button variant="outline" onClick={() => setPresenting(true)} title="Losování, který tým řekne svůj názor">
+                Prezentace
+              </Button>
+            )}
+            {status !== 'SETUP' && assignments.length > 0 && (
               <Button
                 variant={status === 'ENDED' ? 'signal' : 'outline'}
+                disabled={busy}
+                title="Stejní lidé, nové týmy, další kolo"
+                onClick={() => {
+                  setDropOffline(true)
+                  setRedraw(true)
+                }}
+              >
+                <IconShuffle /> Přelosovat týmy
+              </Button>
+            )}
+            {status !== 'SETUP' && (
+              <Button
+                variant="outline"
                 disabled={busy}
                 onClick={() =>
                   setConfirm({
@@ -348,13 +412,22 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
         <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
           <div className="grid content-start gap-5">
             {status !== 'SETUP' && (
-              <TeamsBoard symbols={game.images} assignments={assignments} online={online} reasons={reasons} busy={busy} {...handlers} />
+              <TeamsBoard symbols={game.images} assignments={assignments} online={online} reasons={reasons} questionInfo={questionInfo} busy={busy} onAsk={setAskTarget} {...handlers} />
             )}
             <TeamSetup symbols={game.images} counts={counts} onSave={saveSymbols} />
           </div>
 
           <aside className="grid content-start gap-5">
             <QrPanel onExpand={() => setQrBig(true)} />
+            <QuestionsPanel
+              questions={questions}
+              players={assignments.length}
+              busy={busy}
+              onAsk={(body) => act('admin_ask', { p_body: body, p_target_uuid: null }, 'Otázka položena všem')}
+              onShowAnswers={setAnswersId}
+              onProject={setProjectId}
+              onCloseQuestion={(id) => void act('admin_close_question', { p_id: id }, 'Otázka ukončena')}
+            />
             <Instructions game={game} onSave={(text) => act('admin_set_instructions', { p_text: text }, 'Instrukce uloženy')} />
             <PasswordChange onSave={(pw) => act('admin_change_password', { p_new_password: pw }, 'Heslo změněno – přihlaste se znovu').then(onLogout)} />
           </aside>
@@ -385,6 +458,77 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
         }
       >
         {confirm?.body}
+      </Modal>
+
+      <AskPlayerDialog
+        target={askTarget}
+        suggestion={(() => {
+          const typed = askTarget && bad.find((b) => b.user_uuid === askTarget.user_uuid && b.kind !== 'egg')
+          return typed ? `Proč sis chtěl dát přezdívku „${typed.nickname}“?` : ''
+        })()}
+        history={askTarget ? questions.filter((q) => q.target_uuid === askTarget.user_uuid) : []}
+        busy={busy}
+        onAsk={(body) => act('admin_ask', { p_body: body, p_target_uuid: askTarget?.user_uuid }, 'Otázka odeslána')}
+        onClose={() => setAskTarget(null)}
+      />
+      <AnswersDialog
+        question={questions.find((q) => q.id === answersId) ?? null}
+        onClose={() => setAnswersId(null)}
+        onProject={(id) => {
+          setAnswersId(null)
+          setProjectId(id)
+        }}
+      />
+      {projectId !== null && questions.some((q) => q.id === projectId) && (
+        <QuestionFullscreen question={questions.find((q) => q.id === projectId)!} players={assignments.length} onClose={() => setProjectId(null)} />
+      )}
+      {presenting && (
+        <Presentation
+          game={game}
+          assignments={assignments}
+          question={questions.find((q) => q.target_uuid === null && q.active)}
+          password={password}
+          onError={(text) => setToast({ text, bad: true })}
+          onClose={() => setPresenting(false)}
+        />
+      )}
+
+      {/* přelosování: stejní lidé, nové týmy */}
+      <Modal
+        open={redraw}
+        title="Přelosovat týmy?"
+        onClose={() => setRedraw(false)}
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setRedraw(false)}>
+              Zrušit
+            </Button>
+            <Button variant="signal" busy={busy} onClick={() => void runRedraw()}>
+              Přelosovat
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          <p>
+            Hráči si nechají přezdívky, dostanou nové týmy a začne kolo <span className="num">{game.round + 1}</span>. Na telefonu se jim znovu spustí
+            odpočet a ukáže nový symbol.
+          </p>
+          {presenceKnown ? (
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-signal" checked={dropOffline} onChange={(e) => setDropOffline(e.target.checked)} />
+              <span>
+                Odebrat ty, kdo už odešli (nemají stránku otevřenou){' '}
+                <span className="num text-mute">
+                  – {offlineCount} z {assignments.length}
+                </span>
+              </span>
+            </label>
+          ) : (
+            <p className="text-mute">Nedá se zjistit, kdo je právě online, takže zůstanou všichni.</p>
+          )}
+          {lockedCount > 0 && <p className="text-mute">Zamčení hráči ({lockedCount}) zůstanou ve svém týmu.</p>}
+        </div>
       </Modal>
 
       {/* návrh vyrovnání – musí se schválit */}
@@ -472,6 +616,11 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
       )}
     </div>
   )
+}
+
+/** 1 hráč, 2–4 hráči, 5+ hráčů */
+function czPlayers(n: number) {
+  return n === 1 ? 'hráč' : n >= 2 && n <= 4 ? 'hráči' : 'hráčů'
 }
 
 function Stat({
