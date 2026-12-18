@@ -13,9 +13,12 @@ a hledají ostatní se stejným symbolem. Organizátor řídí kolo na `/admin`.
 ### 1. Supabase
 
 1. Založte projekt na [supabase.com](https://supabase.com) (stačí free tarif).
-2. Otevřete **SQL Editor**, vložte celý obsah souboru
-   [`supabase/migrations/20261218000000_tymovka.sql`](supabase/migrations/20261218000000_tymovka.sql)
-   a spusťte. Skript jde pustit opakovaně, nic nesmaže.
+2. Otevřete **SQL Editor** a postupně spusťte oba soubory ze složky `supabase/migrations`
+   (každý vložit celý a dát **Run**):
+   1. [`20261218000000_tymovka.sql`](supabase/migrations/20261218000000_tymovka.sql)
+   2. [`20261218120000_duvod_trestu.sql`](supabase/migrations/20261218120000_duvod_trestu.sql)
+
+   Skripty jdou pustit opakovaně, nic nesmažou. S Supabase CLI stačí `supabase link` a `supabase db push`.
 3. V **Project Settings → API** si zkopírujte **Project URL** a **anon / publishable** klíč.
 
 Skript vytvoří tabulky, funkce, zapne realtime a založí veřejný bucket `symbols` pro fotky.
@@ -48,9 +51,11 @@ Průběh kola:
    ho přejmenujete nebo mu dáte vlastní fotku, odkaz nebo emoji. Hráči už se mohou připojit a
    zadat přezdívku.
 2. **Spustit kolo** – hráčům proběhne odpočet a zobrazí se jim jejich tým.
-3. Během kola: zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče,
+3. U hráče s trestným jménem je vidět proč – co původně napsal, nebo že přezdívku přeskočil.
+   Všechny pokusy o sprostou přezdívku jsou v kartě **Nevhodné přezdívky**.
+4. Během kola: zámek přiřazování, zamčení hráčů / celých týmů, ruční přesun, smazání hráče,
    **Vyrovnat týmy** (nejdřív náhled, pak schválení) a **Zamíchat** (zamčené nechá na místě).
-4. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
+5. **Ukončit kolo** → **Nové kolo** smaže přiřazení a vrátí se do přípravy.
 
 ## Lokální vývoj
 

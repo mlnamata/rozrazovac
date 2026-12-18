@@ -18,10 +18,12 @@ type Props = Handlers & {
   symbols: SymbolItem[]
   assignments: Assignment[]
   online: Set<string>
+  /** Proč má hráč trestné jméno (uuid → text). */
+  reasons: Map<string, string>
   busy: boolean
 }
 
-export function TeamsBoard({ symbols, assignments, online, busy, ...h }: Props) {
+export function TeamsBoard({ symbols, assignments, online, reasons, busy, ...h }: Props) {
   const teams = symbols.map((_, i) => assignments.filter((a) => a.image_index === i))
   const orphans = assignments.filter((a) => a.image_index >= symbols.length)
   const max = Math.max(1, ...teams.map((t) => t.length))
@@ -67,7 +69,7 @@ export function TeamsBoard({ symbols, assignments, online, busy, ...h }: Props) 
             ) : (
               <ul className="divide-y divide-line border-t border-line">
                 {players.map((p) => (
-                  <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
+                  <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
                 ))}
               </ul>
             )}
@@ -79,7 +81,7 @@ export function TeamsBoard({ symbols, assignments, online, busy, ...h }: Props) 
           <h3 className="display mb-2 text-xl text-bad">Bez platného týmu ({orphans.length})</h3>
           <ul className="divide-y divide-line">
             {orphans.map((p) => (
-              <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
+              <PlayerRow key={p.user_uuid} p={p} online={online.has(p.user_uuid)} reason={reasons.get(p.user_uuid)} symbols={symbols} busy={busy} {...h} />
             ))}
           </ul>
         </section>
@@ -88,13 +90,20 @@ export function TeamsBoard({ symbols, assignments, online, busy, ...h }: Props) 
   )
 }
 
-function PlayerRow({ p, online, symbols, busy, ...h }: Handlers & { p: Assignment; online: boolean; symbols: SymbolItem[]; busy: boolean }) {
+function PlayerRow({ p, online, reason, symbols, busy, ...h }: Handlers & { p: Assignment; online: boolean; reason?: string; symbols: SymbolItem[]; busy: boolean }) {
   return (
     <li className="flex items-center gap-2 px-3 py-1.5">
       <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-ok' : 'bg-line'}`} title={online ? 'Online' : 'Offline'} />
-      <button className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:underline" onClick={() => h.onRename(p)} title="Přejmenovat">
-        {p.nickname || <span className="font-normal text-mute">bez jména</span>}
-        {p.is_joke_name && <span className="ml-1.5 rounded bg-warn/15 px-1 text-[10px] font-semibold uppercase text-warn">trest</span>}
+      <button className="group min-w-0 flex-1 text-left" onClick={() => h.onRename(p)} title="Přejmenovat">
+        <span className="block truncate text-sm font-semibold group-hover:underline">
+          {p.nickname || <span className="font-normal text-mute">bez jména</span>}
+          {p.is_joke_name && <span className="ml-1.5 rounded bg-warn/15 px-1 text-[10px] font-semibold uppercase text-warn">trest</span>}
+        </span>
+        {reason && (
+          <span className="block truncate text-xs text-mute" title={reason}>
+            {reason}
+          </span>
+        )}
       </button>
       <button
         disabled={busy}

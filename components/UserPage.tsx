@@ -168,7 +168,13 @@ function NicknameStage({
   const [nick, setNick] = useState(getSavedNickname)
   const [stage, setStage] = useState<Stage>({ kind: 'form' })
 
-  const report = (nickname: string) => void rpc('report_bad_nickname', { p_user_uuid: uuid, p_nickname: nickname }).catch(() => {})
+  const report = (nickname: string, kind: 'offensive' | 'egg') => {
+    const args = { p_user_uuid: uuid, p_nickname: nickname }
+    // Starší databáze p_kind nezná → zkusit znovu bez něj.
+    void rpc('report_bad_nickname', { ...args, p_kind: kind })
+      .catch(() => rpc('report_bad_nickname', args))
+      .catch(() => {})
+  }
 
   const submit = (skip: boolean) => {
     unlockAudio() // kliknutí odemkne zvuk na mobilu
@@ -181,7 +187,7 @@ function NicknameStage({
     }
     const verdict = checkNickname(trimmed)
     if (verdict.kind === 'offensive') {
-      report(trimmed)
+      report(trimmed, 'offensive')
       playBuzzer()
       vibrate([200, 100, 200])
       setStage({ kind: 'rock', jokeName: pickJokeName(taken) })
@@ -189,7 +195,7 @@ function NicknameStage({
     }
     saveNickname(trimmed)
     if (verdict.kind === 'egg') {
-      if (verdict.countsAsBad) report(trimmed)
+      if (verdict.countsAsBad) report(trimmed, 'egg')
       playBoop()
       setStage({ kind: 'egg', emoji: verdict.emoji, message: verdict.message, nickname: trimmed, isJoke: false })
       return

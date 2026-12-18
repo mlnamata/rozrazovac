@@ -9,7 +9,7 @@ import { usePresence } from '@/hooks/usePresence'
 import { teamName } from '@/lib/library'
 import { useClientValue } from '@/lib/client'
 import { isConfigured, rpc } from '@/lib/supabase'
-import type { Assignment, GameState, GameStatus, RebalanceMove, SymbolItem } from '@/lib/types'
+import type { Assignment, BadAttempt, GameState, GameStatus, RebalanceMove, SymbolItem } from '@/lib/types'
 import { TeamSetup } from './TeamSetup'
 import { TeamsBoard } from './TeamsBoard'
 
@@ -128,7 +128,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [preview, setPreview] = useState<RebalanceMove[] | null>(null)
-  const [badList, setBadList] = useState<{ nickname: string; created_at: string }[] | null>(null)
+  const [bad, setBad] = useState<BadAttempt[]>([])
+  const [badOpen, setBadOpen] = useState(false)
   const [qrBig, setQrBig] = useState(false)
 
   useEffect(() => {
@@ -156,6 +157,33 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   }
 
   const counts = useMemo(() => (game ? game.images.map((_, i) => assignments.filter((a) => a.image_index === i).length) : []), [game, assignments])
+
+  // Co hráči napsali – načte se znovu při každém novém pokusu (počítadlo chodí realtime) a v novém kole.
+  const badCount = game?.bad_nickname_count ?? 0
+  const round = game?.round ?? 0
+  useEffect(() => {
+    let alive = true
+    rpc<BadAttempt[]>('admin_bad_nicknames', { p_password: password })
+      .then((list) => {
+        if (alive) setBad(list ?? [])
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [password, badCount, round])
+
+  /** Proč má hráč trestné jméno. Bez nové migrace (chybí user_uuid) to nejde poznat → nic. */
+  const reasons = useMemo(() => {
+    const m = new Map<string, string>()
+    if (bad.some((b) => b.user_uuid === undefined)) return m
+    for (const a of assignments) {
+      if (!a.is_joke_name) continue
+      const typed = bad.find((b) => b.user_uuid === a.user_uuid && b.kind !== 'egg') // seznam je od nejnovějšího
+      m.set(a.user_uuid, typed ? `napsal „${typed.nickname}“` : 'nezadal přezdívku')
+    }
+    return m
+  }, [bad, assignments])
 
   if (!game) {
     return (
@@ -276,14 +304,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
             label="Nevhodné přezdívky"
             value={game.bad_nickname_count}
             hint={game.bad_nickname_count ? 'zobrazit seznam' : 'zatím nikdo'}
-            onClick={
-              game.bad_nickname_count
-                ? async () => {
-                    const list = await act<{ nickname: string; created_at: string }[]>('admin_bad_nicknames')
-                    if (list) setBadList(list)
-                  }
-                : undefined
-            }
+            onClick={game.bad_nickname_count ? () => setBadOpen(true) : undefined}
           />
         </section>
 
@@ -327,7 +348,7 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
         <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
           <div className="grid content-start gap-5">
             {status !== 'SETUP' && (
-              <TeamsBoard symbols={game.images} assignments={assignments} online={online} busy={busy} {...handlers} />
+              <TeamsBoard symbols={game.images} assignments={assignments} online={online} reasons={reasons} busy={busy} {...handlers} />
             )}
             <TeamSetup symbols={game.images} counts={counts} onSave={saveSymbols} />
           </div>
@@ -411,15 +432,32 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
         )}
       </Modal>
 
-      <Modal open={!!badList} title="Nevhodné přezdívky" onClose={() => setBadList(null)}>
-        <ul className="divide-y divide-line">
-          {badList?.map((b, i) => (
-            <li key={i} className="flex justify-between gap-3 py-1.5 text-sm">
-              <span className="truncate font-semibold">{b.nickname}</span>
-              <span className="num shrink-0 text-mute">{new Date(b.created_at).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</span>
-            </li>
-          ))}
-        </ul>
+      <Modal open={badOpen} title="Nevhodné přezdívky" onClose={() => setBadOpen(false)}>
+        {bad.length === 0 ? (
+          <p className="text-sm text-mute">Seznam se zatím nenačetl.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {bad.map((b, i) => {
+              const who = b.user_uuid ? assignments.find((a) => a.user_uuid === b.user_uuid) : undefined
+              return (
+                <li key={i} className="flex items-start justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-semibold [overflow-wrap:anywhere]">„{b.nickname}“</p>
+                    <p className="text-xs text-mute">
+                      {b.kind === 'egg' ? 'Sprostá hláška, jméno mu zůstalo' : 'Trest – dostal náhradní jméno'}
+                      {who
+                        ? ` · teď ${who.nickname} (${teamName(game.images[who.image_index], who.image_index)})`
+                        : b.user_uuid
+                          ? ' · do týmu se zatím nepřipojil'
+                          : ''}
+                    </p>
+                  </div>
+                  <span className="num shrink-0 text-mute">{new Date(b.created_at).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </Modal>
 
       {qrBig && <QrFullscreen joined={assignments.length} onClose={() => setQrBig(false)} />}

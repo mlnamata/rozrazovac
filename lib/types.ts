@@ -27,6 +27,9 @@ export type JoinResult =
   | { status: 'ok'; assignment: Assignment }
   | { status: 'not_active' | 'locked' | 'no_symbols' }
 
+/** Pokus o nevhodnou přezdívku. `user_uuid`/`kind` chybí, dokud není spuštěná migrace duvod_trestu. */
+export type BadAttempt = { user_uuid?: string; nickname: string; kind?: 'offensive' | 'egg'; created_at: string }
+
 export type RebalanceMove = { user_uuid: string; nickname: string; from: number; to: number }
 
 /** `images` může obsahovat i holé URL (starší data) – sjednotíme. */
