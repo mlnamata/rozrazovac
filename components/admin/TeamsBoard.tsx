@@ -12,7 +12,8 @@ type Handlers = {
   onLockPlayer: (uid: string, locked: boolean) => void
   onLockTeam: (index: number, locked: boolean) => void
   onRename: (a: Assignment) => void
-  onAsk: (a: Assignment) => void
+  /** Chybí, dokud databáze nemá otázky. */
+  onAsk?: (a: Assignment) => void
 }
 
 type Props = Handlers & {
@@ -121,14 +122,16 @@ function PlayerRow({
           </span>
         )}
       </button>
+      {h.onAsk && (
       <button
-        onClick={() => h.onAsk(p)}
+        onClick={() => h.onAsk?.(p)}
         aria-label={`Položit otázku ${p.nickname}`}
         title="Položit otázku jen tomuto hráči"
         className="rounded-md p-1.5 text-mute hover:bg-paper-2 hover:text-ink"
       >
         <IconAsk />
       </button>
+      )}
       <button
         disabled={busy}
         onClick={() => h.onLockPlayer(p.user_uuid, !p.locked)}

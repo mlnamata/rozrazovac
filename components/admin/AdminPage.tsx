@@ -8,7 +8,7 @@ import { useGame } from '@/hooks/useGame'
 import { usePresence } from '@/hooks/usePresence'
 import { teamName } from '@/lib/library'
 import { useClientValue } from '@/lib/client'
-import { isConfigured, rpc } from '@/lib/supabase'
+import { isConfigured, projectRef, rpc } from '@/lib/supabase'
 import type { AdminQuestion, Assignment, BadAttempt, GameState, GameStatus, RebalanceMove, SymbolItem } from '@/lib/types'
 import { Presentation } from './Presentation'
 import { AnswersDialog, AskPlayerDialog, QuestionFullscreen, QuestionsPanel } from './Questions'
@@ -243,6 +243,8 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
   const presenceKnown = presentIds.length > 0
   const offlineCount = assignments.length - presentIds.length
   const lockedCount = assignments.filter((a) => a.locked).length
+  // Nové funkce potřebují aktualizovanou databázi (sloupec question_seq v game_state).
+  const dbReady = game.question_seq !== undefined
 
   const runRedraw = async () => {
     const keep = presenceKnown && dropOffline ? presentIds : null
@@ -311,12 +313,12 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
                 Pokračovat v kole
               </Button>
             )}
-            {status !== 'SETUP' && assignments.length > 0 && (
+            {dbReady && status !== 'SETUP' && assignments.length > 0 && (
               <Button variant="outline" onClick={() => setPresenting(true)} title="Losování, který tým řekne svůj názor">
                 Prezentace
               </Button>
             )}
-            {status !== 'SETUP' && assignments.length > 0 && (
+            {dbReady && status !== 'SETUP' && assignments.length > 0 && (
               <Button
                 variant={status === 'ENDED' ? 'signal' : 'outline'}
                 disabled={busy}
@@ -354,6 +356,16 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
       </header>
 
       <main className="mx-auto grid max-w-6xl gap-5 px-4 py-5">
+        {!dbReady && (
+          <section className="rounded-[10px] border-2 border-warn bg-warn/10 p-4 text-sm" role="alert">
+            <p className="font-semibold">Databáze nemá poslední aktualizaci – Prezentace, Přelosování a Otázky jsou zatím skryté.</p>
+            <p className="mt-1">
+              V Supabase otevřete projekt <strong className="num">{projectRef || '?'}</strong> (adresa v prohlížeči musí obsahovat{' '}
+              <code>/project/{projectRef}</code>), v něm SQL Editor → New query, vložte celý soubor <code>supabase/AKTUALIZACE.sql</code> z repozitáře a
+              dejte Run. Po úspěchu tahle zpráva sama zmizí.
+            </p>
+          </section>
+        )}
         {/* čísla */}
         <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <Stat label="Online" value={onlineCount} hint={waiting ? `${waiting} čeká na tým` : 'na hráčské stránce'} />
@@ -412,22 +424,24 @@ function Dashboard({ password, onLogout }: { password: string; onLogout: () => v
         <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
           <div className="grid content-start gap-5">
             {status !== 'SETUP' && (
-              <TeamsBoard symbols={game.images} assignments={assignments} online={online} reasons={reasons} questionInfo={questionInfo} busy={busy} onAsk={setAskTarget} {...handlers} />
+              <TeamsBoard symbols={game.images} assignments={assignments} online={online} reasons={reasons} questionInfo={questionInfo} busy={busy} onAsk={dbReady ? setAskTarget : undefined} {...handlers} />
             )}
             <TeamSetup symbols={game.images} counts={counts} onSave={saveSymbols} />
           </div>
 
           <aside className="grid content-start gap-5">
             <QrPanel onExpand={() => setQrBig(true)} />
-            <QuestionsPanel
-              questions={questions}
-              players={assignments.length}
-              busy={busy}
-              onAsk={(body) => act('admin_ask', { p_body: body, p_target_uuid: null }, 'Otázka položena všem')}
-              onShowAnswers={setAnswersId}
-              onProject={setProjectId}
-              onCloseQuestion={(id) => void act('admin_close_question', { p_id: id }, 'Otázka ukončena')}
-            />
+            {dbReady && (
+              <QuestionsPanel
+                questions={questions}
+                players={assignments.length}
+                busy={busy}
+                onAsk={(body) => act('admin_ask', { p_body: body, p_target_uuid: null }, 'Otázka položena všem')}
+                onShowAnswers={setAnswersId}
+                onProject={setProjectId}
+                onCloseQuestion={(id) => void act('admin_close_question', { p_id: id }, 'Otázka ukončena')}
+              />
+            )}
             <Instructions game={game} onSave={(text) => act('admin_set_instructions', { p_text: text }, 'Instrukce uloženy')} />
             <PasswordChange onSave={(pw) => act('admin_change_password', { p_new_password: pw }, 'Heslo změněno – přihlaste se znovu').then(onLogout)} />
           </aside>

@@ -19,6 +19,7 @@ a hledají ostatní se stejným symbolem. Organizátor řídí kolo na `/admin`.
    2. [`20261218120000_duvod_trestu.sql`](supabase/migrations/20261218120000_duvod_trestu.sql)
    3. [`20261218130000_prelosovani_otazky.sql`](supabase/migrations/20261218130000_prelosovani_otazky.sql)
 
+   Místo souborů 2 a 3 jde spustit i jeden soubor [`supabase/AKTUALIZACE.sql`](supabase/AKTUALIZACE.sql), který obsahuje obojí.
    Skripty jdou pustit opakovaně, nic nesmažou. S Supabase CLI stačí `supabase link` a `supabase db push`.
 3. V **Project Settings → API** si zkopírujte **Project URL** a **anon / publishable** klíč.
 

@@ -4,6 +4,8 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 export const isConfigured = Boolean(url && key)
+/** Označení Supabase projektu (část adresy před .supabase.co) – kvůli návodům v adminu. */
+export const projectRef = url ? url.replace(/^https?:\/\//, '').split('.')[0] : ''
 
 export const supabase = createClient(url || 'http://localhost', key || 'missing-key', {
   auth: { persistSession: false, autoRefreshToken: false },
